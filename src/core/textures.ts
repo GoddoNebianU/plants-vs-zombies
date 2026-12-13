@@ -678,7 +678,7 @@ function drawZombie(ctx: Ctx, frame: number, armor: 'none' | 'cone' | 'cone-dmg'
   }
 }
 
-function drawBackground(ctx: Ctx): void {
+function drawBackground(ctx: Ctx, chinese = false): void {
   // sky and far hedges behind the HUD
   const sky = ctx.createLinearGradient(0, 0, 0, 140);
   sky.addColorStop(0, '#a8d8ee');
@@ -860,11 +860,15 @@ function drawBackground(ctx: Ctx): void {
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.fillStyle = '#3d2a16';
-  ctx.font = 'bold 19px "Trebuchet MS", sans-serif';
+  ctx.font = chinese
+    ? 'bold 19px "Trebuchet MS", "Microsoft YaHei", sans-serif'
+    : 'bold 19px "Trebuchet MS", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('KEEP OFF', 18, 25);
-  ctx.font = 'bold 14px "Trebuchet MS", sans-serif';
-  ctx.fillText('THE LAWN', 18, 44);
+  ctx.fillText(chinese ? '草坪禁入' : 'KEEP OFF', 18, 25);
+  ctx.font = chinese
+    ? 'bold 15px "Trebuchet MS", "Microsoft YaHei", sans-serif'
+    : 'bold 14px "Trebuchet MS", sans-serif';
+  ctx.fillText(chinese ? '请勿踩踏' : 'THE LAWN', 18, 44);
   ctx.restore();
 
   // flowers on right
@@ -1045,7 +1049,8 @@ export const ZOMBIE_ANIM: Record<string, string> = {
 };
 
 export function generateTextures(scene: Phaser.Scene): void {
-  makeTex(scene, 'bg', W, H, drawBackground);
+  makeTex(scene, 'bg', W, H, (ctx) => drawBackground(ctx, false));
+  makeTex(scene, 'bg-zh', W, H, (ctx) => drawBackground(ctx, true));
   makeTex(scene, 'menu-bg', W, H, drawMenuBg);
 
   makeTex(scene, 'sun', 96, 96, (ctx) => {

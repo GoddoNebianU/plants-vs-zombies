@@ -19,7 +19,7 @@ import {
   type Tool,
   type ZombieType,
 } from '../core/config';
-import { message } from '../core/i18n';
+import { lang, message, onLangChange } from '../core/i18n';
 import { GameState } from '../core/state';
 import { Lawnmower } from '../game/Lawnmower';
 import { Pea } from '../game/Pea';
@@ -48,6 +48,8 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
   private ghost!: Phaser.GameObjects.Image;
   private hoverCell: { row: number; col: number } | null = null;
 
+  private background!: Phaser.GameObjects.Image;
+  private offLang: (() => void) | null = null;
   private elapsed = 0;
   private phase: Phase = 'prep';
   private prepTimer = 14;
@@ -81,7 +83,13 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     this.warned = false;
     this.hoverCell = null;
 
-    this.add.image(0, 0, 'bg').setOrigin(0, 0).setDepth(-100);
+    this.background = this.add
+      .image(0, 0, lang() === 'zh' ? 'bg-zh' : 'bg')
+      .setOrigin(0, 0)
+      .setDepth(-100);
+    this.offLang = onLangChange(() => {
+      this.background.setTexture(lang() === 'zh' ? 'bg-zh' : 'bg');
+    });
     this.cameras.main.fadeIn(350, 10, 18, 6);
 
     this.hoverGfx = this.add.graphics().setDepth(8);
@@ -128,6 +136,8 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.offLang?.();
+      this.offLang = null;
       this.state?.removeAllListeners();
     });
   }

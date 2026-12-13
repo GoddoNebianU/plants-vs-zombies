@@ -112,11 +112,12 @@ The workflow requests `pages: write` and `id-token: write`. Vite uses `base: './
 
 Checked on 2026-12-13 against Bun 1.4.5 and Chromium:
 
-- `bun run build` passes: TypeScript reports zero errors, Vite transforms 675 modules, and emits `dist/assets/index-*.js` at 1,685.32 kB (408.58 kB gzip) plus 0.40 kB of CSS.
+- `bun run build` passes: TypeScript reports zero errors, Vite transforms 675 modules, and emits `dist/assets/index-*.js` at 1,685.89 kB (408.81 kB gzip) plus 0.40 kB of CSS.
 - Headless Chromium at a 1280 × 720 viewport: first load is English with `<html lang="en">`; the `中文` side of the switch sets `<html lang="zh-CN">`, translates the menu, field guide, seed bank, HUD, pause overlay, and both result overlays immediately, and stores `bs-lang=zh`. Switching back to `EN` reverses it and stores `bs-lang=en`. No console errors or page exceptions were recorded.
 - The game-over and victory overlays were reached by invoking `GameScene.finish()` in a development session; both were checked in English and Chinese, including the always-visible HUD language switch.
 - The menu, field guide, plant/zombie roster, sun collection, planting, wave 1, pause/resume, mute persistence, and `R` restart were exercised in the browser. No console errors or page exceptions were recorded.
 - `bun run preview` serves the built `dist/` on port 5176 and renders the menu with zero console errors (the only failed request is the absent `/favicon.ico`).
+- The GitHub Pages workflow completed successfully; <https://GoddoNebianU.github.io/plants-vs-zombies/> serves the built app from relative `./assets/` paths.
 - Screenshots are captures of those runs, not mockups.
 - A full ten-wave playthrough was not automated; the final wave and win/lose path beyond `GameScene.finish()` were not driven to completion by playing.
 

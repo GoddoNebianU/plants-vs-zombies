@@ -4,6 +4,7 @@ export type Lang = 'en' | 'zh';
 
 const EN = {
   'doc.title': 'Backyard Siege: Plants vs. Zombies',
+  'doc.canvasLabel': 'Backyard Siege game canvas',
   'menu.plants': 'PLANTS',
   'menu.vs': 'vs.',
   'menu.zombies': 'ZOMBIES',
@@ -112,6 +113,7 @@ export interface Message {
 
 const ZH: Record<TranslationKey, string> = {
   'doc.title': '后院围城：植物大战僵尸',
+  'doc.canvasLabel': '后院围城游戏画布',
   'menu.plants': '植物',
   'menu.vs': '大战',
   'menu.zombies': '僵尸',
@@ -228,6 +230,7 @@ let current: Lang = readStoredLang();
 function applyDocumentLang(): void {
   document.documentElement.lang = current === 'zh' ? 'zh-CN' : 'en';
   document.title = DICTS[current]['doc.title'];
+  document.getElementById('app')?.setAttribute('aria-label', DICTS[current]['doc.canvasLabel']);
 }
 
 export function lang(): Lang {

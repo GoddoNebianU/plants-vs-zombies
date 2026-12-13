@@ -112,11 +112,12 @@ bun run preview  # 在 http://localhost:5176 提供 dist/
 
 2026-12-13 在 Bun 1.4.5 与 Chromium 上检查：
 
-- `bun run build` 通过：TypeScript 零报错，Vite 转换 675 个模块，输出 `dist/assets/index-*.js` 为 1,685.32 kB（gzip 408.58 kB），CSS 为 0.40 kB。
+- `bun run build` 通过：TypeScript 零报错，Vite 转换 675 个模块，输出 `dist/assets/index-*.js` 为 1,685.89 kB（gzip 408.81 kB），CSS 为 0.40 kB。
 - 1280 × 720 无头 Chromium：首次加载为英文，`<html lang="en">`；点击 `中文` 后 `<html lang="zh-CN">`，菜单、战地手册、种子栏、HUD、暂停界面以及两种结算界面立即翻译，并写入 `bs-lang=zh`。切回 `EN` 后恢复英文并写入 `bs-lang=en`。未记录控制台错误或页面异常。
 - 失败与胜利界面是在开发会话中调用 `GameScene.finish()` 进入的；两种界面都在英文和中文下检查过，包括始终显示的 HUD 语言开关。
 - 已在浏览器中实际操作主菜单、战地手册、植物/僵尸图鉴、收集阳光、种植、第一波、暂停/继续、静音持久化和 `R` 重开。未记录控制台错误或页面异常。
 - `bun run preview` 在 5176 端口提供构建后的 `dist/`，菜单渲染时没有控制台错误（唯一失败的请求是缺失的 `/favicon.ico`）。
+- GitHub Pages 工作流已成功完成；<https://GoddoNebianU.github.io/plants-vs-zombies/> 使用相对 `./assets/` 路径提供构建结果。
 - 截图来自上述实际运行，不是设计稿。
 - 未自动化完整十波通关；除 `GameScene.finish()` 之外，最终波次和真实打到胜负的流程没有通过实际游玩跑完。
 
