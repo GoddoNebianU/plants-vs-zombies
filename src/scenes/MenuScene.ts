@@ -10,8 +10,11 @@ import {
   zombieBlurb,
   zombieName,
 } from '../core/i18n';
+import type { GameMode } from '../core/run';
+import { getProgress, type Progress } from '../core/save';
 import { UIButton, UI_FONT } from '../ui/Button';
 import { LanguageSwitch } from '../ui/LanguageSwitch';
+import { drawStarRating } from '../ui/stars';
 
 export class MenuScene extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Container;
@@ -160,6 +163,7 @@ export class MenuScene extends Phaser.Scene {
 
     this.buildDecorations();
     this.buildGuide();
+    this.buildProgress(getProgress());
 
     this.localize(
       this.add
@@ -476,13 +480,107 @@ export class MenuScene extends Phaser.Scene {
     });
   }
 
-  private startGame(): void {
+  private buildProgress(progress: Progress): void {
+    const FONT = UI_FONT;
+    const x = 930;
+    const y = 150;
+    const w = 300;
+    const h = 195;
+    const g = this.add.graphics().setDepth(15);
+    g.fillStyle(0x0a1207, 0.4);
+    g.fillRoundedRect(x + 3, y + 4, w, h, 16);
+    g.fillStyle(0x18240f, 0.86);
+    g.fillRoundedRect(x, y, w, h, 16);
+    g.lineStyle(2, 0x8a9b6a, 0.5);
+    g.strokeRoundedRect(x, y, w, h, 16);
+
+    this.localize(
+      this.add
+        .text(x + 22, y + 14, '', {
+          fontFamily: FONT,
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#c9d6a4',
+        })
+        .setDepth(16),
+      () => t('menu.record'),
+    );
+    this.localize(
+      this.add
+        .text(x + 22, y + 34, '', {
+          fontFamily: FONT,
+          fontSize: '24px',
+          fontStyle: 'bold',
+          color: '#f4e7c8',
+        })
+        .setDepth(16),
+      () => t('menu.wins', { count: progress.wins }),
+    );
+    this.localize(
+      this.add
+        .text(x + 22, y + 74, '', {
+          fontFamily: FONT,
+          fontSize: '11px',
+          fontStyle: 'normal',
+          color: '#cfc5ae',
+        })
+        .setDepth(16),
+      () => t('menu.bestStars'),
+    );
+    drawStarRating(this.add.graphics().setDepth(16), x + 88, y + 114, 17, 42, progress.stars);
+    this.localize(
+      this.add
+        .text(x + 22, y + 142, '', {
+          fontFamily: FONT,
+          fontSize: '14px',
+          fontStyle: 'normal',
+          color: '#e6d9b8',
+        })
+        .setDepth(16),
+      () => t('menu.bestWave', { wave: progress.bestWave }),
+    );
+
+    const unlocked = progress.endlessUnlocked;
+    const endlessButton = this.localizeButton(
+      new UIButton(
+        this,
+        1080,
+        400,
+        '',
+        () => this.startGame('endless'),
+        300,
+        54,
+        unlocked ? 'leaf' : 'dark',
+        18,
+      ).setDepth(20),
+      () => t(unlocked ? 'menu.endless' : 'menu.endlessLocked'),
+    );
+    if (!unlocked) endlessButton.setEnabled(false);
+    const hint = this.localize(
+      this.add
+        .text(1080, 442, '', {
+          fontFamily: FONT,
+          fontSize: '12px',
+          fontStyle: 'normal',
+          color: '#ded1b2',
+          align: 'center',
+          wordWrap: { width: 292 },
+          lineSpacing: 3,
+        })
+        .setOrigin(0.5, 0)
+        .setDepth(16),
+      () => t(unlocked ? 'menu.endlessHint' : 'menu.endlessLockedHint'),
+    );
+    hint.setShadow(0, 2, 'rgba(0, 0, 0, 0.7)', 3, false, true);
+  }
+
+  private startGame(mode: GameMode = 'classic'): void {
     if (this.starting) return;
     this.starting = true;
     audio.play('click', 0.6);
     this.cameras.main.fadeOut(260, 8, 14, 4);
     this.time.delayedCall(280, () => {
-      this.scene.start('GameScene');
+      this.scene.start('GameScene', { mode });
     });
   }
 }

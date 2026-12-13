@@ -21,6 +21,7 @@ import type { GameState } from '../core/state';
 import type { GameScene } from '../game/GameScene';
 import { UIButton, UI_FONT } from '../ui/Button';
 import { LanguageSwitch } from '../ui/LanguageSwitch';
+import { drawStarRating } from '../ui/stars';
 
 interface PacketView {
   type: PlantType;
@@ -56,7 +57,9 @@ export class UIScene extends Phaser.Scene {
   };
   private waveText!: Phaser.GameObjects.Text;
   private leftText!: Phaser.GameObjects.Text;
+  private cycleText!: Phaser.GameObjects.Text;
   private barGfx!: Phaser.GameObjects.Graphics;
+  private prepButton!: UIButton;
   private infoText!: Phaser.GameObjects.Text;
   private hintText!: Phaser.GameObjects.Text;
   private shovelName!: Phaser.GameObjects.Text;
@@ -87,10 +90,16 @@ export class UIScene extends Phaser.Scene {
   private overOverlay!: Phaser.GameObjects.Container;
   private overTitle!: Phaser.GameObjects.Text;
   private overSub!: Phaser.GameObjects.Text;
+  private overStars!: Phaser.GameObjects.Graphics;
   private overStats!: Phaser.GameObjects.Text;
+  private overBest!: Phaser.GameObjects.Text;
+  private overRecord!: Phaser.GameObjects.Text;
+  private overUnlock!: Phaser.GameObjects.Text;
 
   private lastSun = -1;
   private lastWave = -1;
+  private lastCycle = 1;
+  private lastPrepSeconds = -1;
   private lastDefeated = -1;
   private lastInfo = '';
   private lastMuted: boolean | null = null;
@@ -373,6 +382,13 @@ export class UIScene extends Phaser.Scene {
         color: '#d9c28f',
       })
       .setOrigin(1, 0);
+    this.cycleText = this.add.text(x + 18, y + 64, '', {
+      fontFamily: UI_FONT,
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#ffd24a',
+    });
+    this.cycleText.setVisible(false);
     this.barGfx = this.add.graphics();
     this.drawBar(0);
   }
@@ -408,6 +424,17 @@ export class UIScene extends Phaser.Scene {
     this.pauseButton = new UIButton(this, 1212, 33, '', () => this.gameScene.togglePause(), 100, 38, 'wood', 15);
     this.muteButton = new UIButton(this, 1212, 77, '', () => this.toggleMute(), 100, 38, 'wood', 15);
     new LanguageSwitch(this, 1212, 121, 110, 30, 6000);
+    this.prepButton = new UIButton(
+      this,
+      86,
+      676,
+      '',
+      () => this.gameScene.startWaveNow(),
+      138,
+      46,
+      'leaf',
+      12,
+    ).setVisible(false);
   }
 
   private buildHintBar(): void {
@@ -555,50 +582,84 @@ export class UIScene extends Phaser.Scene {
     this.overOverlay.add(dim);
     const g = this.add.graphics();
     g.fillStyle(0x0a1207, 0.6);
-    g.fillRoundedRect(362, 142, 560, 452, 22);
+    g.fillRoundedRect(352, 110, 576, 500, 22);
     g.fillStyle(0xf1e2bd, 1);
-    g.fillRoundedRect(350, 132, 560, 452, 22);
+    g.fillRoundedRect(340, 100, 600, 500, 22);
     g.lineStyle(4, 0x6b4824, 1);
-    g.strokeRoundedRect(350, 132, 560, 452, 22);
+    g.strokeRoundedRect(340, 100, 600, 500, 22);
     g.lineStyle(1.5, 0xb08b52, 0.8);
-    g.strokeRoundedRect(364, 146, 532, 424, 14);
+    g.strokeRoundedRect(354, 114, 572, 472, 14);
     this.overOverlay.add(g);
     this.overTitle = this.add
-      .text(630, 180, '', {
+      .text(640, 126, '', {
         fontFamily: UI_FONT,
-        fontSize: '31px',
+        fontSize: '29px',
         fontStyle: 'bold',
         color: '#3b2712',
         align: 'center',
-        wordWrap: { width: 500 },
+        wordWrap: { width: 520 },
       })
       .setOrigin(0.5, 0);
     this.overOverlay.add(this.overTitle);
     this.overSub = this.add
-      .text(630, 240, '', {
+      .text(640, 174, '', {
         fontFamily: UI_FONT,
-        fontSize: '15px',
+        fontSize: '14px',
         fontStyle: 'normal',
         color: '#5d4224',
         align: 'center',
-        wordWrap: { width: 470 },
+        wordWrap: { width: 500 },
+        lineSpacing: 2,
       })
       .setOrigin(0.5, 0);
     this.overOverlay.add(this.overSub);
+    this.overStars = this.add.graphics();
+    this.overOverlay.add(this.overStars);
     this.overStats = this.add
-      .text(630, 300, '', {
+      .text(640, 284, '', {
         fontFamily: UI_FONT,
         fontSize: '13px',
         fontStyle: 'bold',
         color: '#7a552b',
         align: 'center',
+        wordWrap: { width: 520 },
       })
       .setOrigin(0.5, 0);
     this.overOverlay.add(this.overStats);
+    this.overBest = this.add
+      .text(640, 308, '', {
+        fontFamily: UI_FONT,
+        fontSize: '13px',
+        fontStyle: 'normal',
+        color: '#5d4224',
+        align: 'center',
+      })
+      .setOrigin(0.5, 0);
+    this.overOverlay.add(this.overBest);
+    this.overRecord = this.add
+      .text(640, 332, '', {
+        fontFamily: UI_FONT,
+        fontSize: '15px',
+        fontStyle: 'bold',
+        color: '#a3711a',
+        align: 'center',
+      })
+      .setOrigin(0.5, 0);
+    this.overOverlay.add(this.overRecord);
+    this.overUnlock = this.add
+      .text(640, 358, '', {
+        fontFamily: UI_FONT,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#3f7a22',
+        align: 'center',
+      })
+      .setOrigin(0.5, 0);
+    this.overOverlay.add(this.overUnlock);
     this.overPlayButton = new UIButton(
       this,
-      530,
-      382,
+      540,
+      424,
       '',
       () => this.gameScene.restartGame(),
       190,
@@ -607,8 +668,8 @@ export class UIScene extends Phaser.Scene {
     );
     this.overMenuButton = new UIButton(
       this,
-      730,
-      382,
+      740,
+      424,
       '',
       () => this.gameScene.goMenu(),
       190,
@@ -617,11 +678,13 @@ export class UIScene extends Phaser.Scene {
     );
     this.overOverlay.add([this.overPlayButton, this.overMenuButton]);
     this.overTip = this.add
-      .text(630, 448, '', {
+      .text(640, 480, '', {
         fontFamily: UI_FONT,
         fontSize: '12px',
         fontStyle: 'normal',
         color: '#8a6a3a',
+        align: 'center',
+        wordWrap: { width: 500 },
       })
       .setOrigin(0.5, 0);
     this.overOverlay.add(this.overTip);
@@ -696,6 +759,8 @@ export class UIScene extends Phaser.Scene {
       this.overTitle.setText(t('over.loseTitle')).setColor('#8e2b22');
       this.overSub.setText(t('over.loseSub', { wave: this.state.wave }));
     }
+    this.overStars.clear();
+    drawStarRating(this.overStars, 640, 252, 23, 68, result === 'win' ? this.state.stars : 0);
     this.overStats.setText(
       t('over.stats', {
         defeated: this.state.defeated,
@@ -704,6 +769,18 @@ export class UIScene extends Phaser.Scene {
         waves: this.state.totalWaves,
       }),
     );
+    this.overBest.setText(
+      this.state.mode === 'endless'
+        ? t('over.bestEndless', { wave: this.state.bestWave, cycle: this.state.cycle })
+        : t('over.best', { wave: this.state.bestWave }),
+    );
+    const marks: string[] = [];
+    if (this.state.newBestWave) {
+      marks.push(t('over.newRecord', { wave: this.state.bestWave }));
+    }
+    if (this.state.newBestStars) marks.push(t('over.newStars'));
+    this.overRecord.setText(marks.join('   ·   '));
+    this.overUnlock.setText(this.state.unlockedEndless ? t('over.endlessUnlocked') : '');
   }
 
   private readonly onGameOver = (result: 'win' | 'lose'): void => {
@@ -731,6 +808,11 @@ export class UIScene extends Phaser.Scene {
     this.overPlayButton.setLabel(t('over.playAgain'));
     this.overMenuButton.setLabel(t('over.menu'));
     this.overTip.setText(t('over.tip'));
+    this.prepButton.setLabel(t('hud.startWave'));
+    if (this.state.mode === 'endless') {
+      this.cycleText.setText(t('hud.cycle', { cycle: this.state.cycle }));
+    }
+    this.lastPrepSeconds = -1;
 
     if (this.lastBanner && this.bannerContainer.visible) {
       this.bannerText.setText(renderMessage(this.lastBanner));
@@ -880,6 +962,28 @@ export class UIScene extends Phaser.Scene {
     if (state.muted !== this.lastMuted) {
       this.lastMuted = state.muted;
       this.muteButton.setLabel(state.muted ? t('hud.muted') : t('hud.sound'));
+    }
+
+    if (state.mode === 'endless') {
+      if (state.cycle !== this.lastCycle) {
+        this.lastCycle = state.cycle;
+        this.cycleText.setText(t('hud.cycle', { cycle: state.cycle }));
+      }
+      this.cycleText.setVisible(!state.over);
+    } else {
+      this.cycleText.setVisible(false);
+    }
+
+    const prepping = this.gameScene.isPrepping();
+    this.prepButton.setVisible(prepping);
+    if (prepping) {
+      const seconds = Math.max(0, Math.ceil(this.gameScene.prepRemaining()));
+      if (seconds !== this.lastPrepSeconds) {
+        this.lastPrepSeconds = seconds;
+        this.waveText.setText(t('hud.readyIn', { seconds }));
+      }
+    } else {
+      this.lastPrepSeconds = -1;
     }
 
     this.pauseOverlay.setVisible(state.paused && !state.over);

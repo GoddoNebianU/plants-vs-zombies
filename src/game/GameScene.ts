@@ -10,9 +10,7 @@ import {
   LAWN_Y,
   PLANT_DEFS,
   ROWS,
-  SKY_SUN_INTERVAL,
   W,
-  WAVES,
   cellCenterX,
   cellCenterY,
   groundY,
@@ -20,6 +18,8 @@ import {
   type ZombieType,
 } from '../core/config';
 import { lang, message, onLangChange } from '../core/i18n';
+import { buildRun, type GameMode } from '../core/run';
+import { recordOutcome, starsFor } from '../core/save';
 import { GameState } from '../core/state';
 import { Lawnmower } from '../game/Lawnmower';
 import { Pea } from '../game/Pea';
@@ -30,12 +30,16 @@ import { Zombie, type ZombieCause, type ZombieHost } from '../game/Zombie';
 interface SpawnOrder {
   type: ZombieType;
   at: number;
+  near?: boolean;
 }
 
 type Phase = 'prep' | 'wave' | 'between' | 'over';
 
+const PREP_TIME = 5;
+
 export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
   state!: GameState;
+  private mode: GameMode = 'classic';
 
   private grid: Array<Array<Plant | null>> = [];
   private plants: Plant[] = [];
@@ -52,7 +56,9 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
   private offLang: (() => void) | null = null;
   private elapsed = 0;
   private phase: Phase = 'prep';
-  private prepTimer = 14;
+  private prepTimer = PREP_TIME;
+  private prepDeadline = 0;
+  private pausedAt = 0;
   private betweenTimer = 0;
   private waveCursor = 0;
   private waveQueue: SpawnOrder[] = [];
@@ -64,8 +70,12 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     super('GameScene');
   }
 
+  init(data?: { mode?: GameMode }): void {
+    this.mode = data?.mode === 'endless' ? 'endless' : 'classic';
+  }
+
   create(): void {
-    this.state = new GameState();
+    this.state = new GameState(this.mode);
     this.state.muted = audio.isMuted();
     this.grid = Array.from({ length: ROWS }, () => Array<Plant | null>(COLS).fill(null));
     this.plants = [];
@@ -75,7 +85,9 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     this.zombieGroup = this.physics.add.group({ allowGravity: false, immovable: true });
     this.elapsed = 0;
     this.phase = 'prep';
-    this.prepTimer = 14;
+    this.prepTimer = PREP_TIME;
+    this.prepDeadline = performance.now() + PREP_TIME * 1000;
+    this.pausedAt = 0;
     this.betweenTimer = 0;
     this.waveCursor = 0;
     this.waveQueue = [];
@@ -174,7 +186,7 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     if (this.sunTimer > 0) {
       this.sunTimer -= dt;
       if (this.sunTimer <= 0) {
-        this.sunTimer = SKY_SUN_INTERVAL;
+        this.sunTimer = this.state.sunInterval;
         if (this.suns.length < 9) this.spawnSkySun();
       }
     }
@@ -195,7 +207,8 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
 
   private updateWaves(dt: number): void {
     if (this.phase === 'prep') {
-      this.prepTimer -= dt;
+      // Wall-clock deadline: a 5 s wait stays 5 s even when the frame rate dips.
+      this.prepTimer = Math.max(0, (this.prepDeadline - performance.now()) / 1000);
       if (!this.warned && this.prepTimer < 2.2) {
         this.warned = true;
         this.state.emit('banner', message('banner.first'));
@@ -208,12 +221,12 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
         const due = this.waveQueue.filter((entry) => entry.at <= this.elapsed);
         if (due.length > 0) {
           this.waveQueue = this.waveQueue.filter((entry) => entry.at > this.elapsed);
-          for (const entry of due) this.spawnZombie(entry.type);
+          for (const entry of due) this.spawnZombie(entry.type, entry.near === true);
         }
       }
       const alive = this.zombies.filter((z) => !z.dead && z.active).length;
       if (this.waveQueue.length === 0 && alive === 0) {
-        if (this.waveCursor >= WAVES.length) {
+        if (this.waveCursor >= this.state.totalWaves) {
           this.finish('win');
         } else {
           this.phase = 'between';
@@ -229,17 +242,21 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
   }
 
   private startWave(): void {
-    if (this.waveCursor >= WAVES.length) {
+    if (this.waveCursor >= this.state.totalWaves) {
       this.finish('win');
       return;
     }
     const index = this.waveCursor;
-    const list = WAVES[index];
+    const list = this.state.waves[index];
     this.state.wave = index + 1;
-    this.waveQueue = list.map((type, i) => ({ type, at: this.elapsed + i * 1.15 }));
+    this.waveQueue = list.map((type, i) => ({
+      type,
+      at: this.elapsed + i * 1.15,
+      near: index === 0 && i === 0,
+    }));
     this.phase = 'wave';
     this.waveCursor += 1;
-    const final = index === WAVES.length - 1;
+    const final = index === this.state.totalWaves - 1;
     if (final) {
       this.state.emit('banner', message('banner.huge'));
       audio.play('wave', 1);
@@ -247,7 +264,10 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
       this.state.emit('banner', message('banner.wave'));
       audio.play('wave', 0.7);
     } else if (index > 0) {
-      this.state.emit('banner', message('banner.waveN', { wave: index + 1, total: WAVES.length }));
+      this.state.emit(
+        'banner',
+        message('banner.waveN', { wave: index + 1, total: this.state.totalWaves }),
+      );
     }
   }
 
@@ -256,18 +276,34 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     return this.laneBag.pop() ?? Phaser.Math.Between(0, ROWS - 1);
   }
 
-  private spawnZombie(type: ZombieType): void {
+  private spawnZombie(type: ZombieType, near = false): void {
     const row = this.nextLane();
-    const x = W + 60 + Math.random() * 100;
-    const zombie = new Zombie(this, x, groundY(row), type, row, this);
+    // The opening zombie starts at the right edge and lurches in a little faster,
+    // so the first contact lands inside the 20 s promise even on slow devices.
+    const x = near ? W + Phaser.Math.Between(-20, 20) : W + 60 + Math.random() * 100;
+    const zombie = new Zombie(
+      this,
+      x,
+      groundY(row),
+      type,
+      row,
+      this,
+      this.state.hpScale,
+      near ? 1.25 : 1,
+    );
     this.zombieGroup.add(zombie);
     this.zombies.push(zombie);
   }
 
   private finish(result: 'win' | 'lose'): void {
     if (this.state.over) return;
+    if (result === 'win' && this.state.mode === 'endless') {
+      this.advanceCycle();
+      return;
+    }
     this.state.over = result;
     this.phase = 'over';
+    this.recordRun(result);
     if (result === 'win') {
       audio.play('win', 0.9);
       this.cameras.main.flash(500, 255, 240, 170);
@@ -281,6 +317,42 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     this.time.delayedCall(900, () => {
       if (this.state.over === result) this.scene.pause();
     });
+  }
+
+  private recordRun(result: 'win' | 'lose'): void {
+    const stars = result === 'win' ? starsFor(this.state.mowersUsed) : 0;
+    const record = recordOutcome({
+      win: result === 'win',
+      wave: this.state.wave,
+      stars,
+      unlockEndless: result === 'win',
+    });
+    this.state.stars = stars;
+    this.state.bestWave = record.progress.bestWave;
+    this.state.newBestWave = record.newBestWave;
+    this.state.newBestStars = record.newBestStars;
+    this.state.unlockedEndless = record.unlockedEndless;
+  }
+
+  /** Endless mode never ends on a won cycle: bank it and raise the next one. */
+  private advanceCycle(): void {
+    const record = recordOutcome({
+      win: true,
+      wave: this.state.wave,
+      stars: 0,
+      unlockEndless: false,
+    });
+    this.state.bestWave = record.progress.bestWave;
+    this.state.newBestWave = record.newBestWave;
+    this.state.applyRun(buildRun('endless', this.state.cycle + 1));
+    this.waveCursor = 0;
+    this.waveQueue = [];
+    this.laneBag = [];
+    this.phase = 'between';
+    this.betweenTimer = 3.2;
+    this.state.emit('banner', message('banner.cycle', { cycle: this.state.cycle }));
+    audio.play('wave', 0.9);
+    this.cameras.main.flash(450, 255, 220, 150);
   }
 
   private handleLawnClick(pointer: Phaser.Input.Pointer): void {
@@ -520,7 +592,7 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
   onZombieBreach(zombie: Zombie): void {
     const mower = this.mowers[zombie.row];
     if (mower && mower.mode === 'idle') {
-      mower.start();
+      if (mower.start()) this.state.mowersUsed += 1;
       this.state.emit('toast', message('toast.mower'));
       return;
     }
@@ -554,11 +626,34 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     audio.play('click', 0.45);
   }
 
+  isPrepping(): boolean {
+    return this.phase === 'prep' && !this.state.over && !this.state.paused;
+  }
+
+  prepRemaining(): number {
+    if (this.phase !== 'prep') return 0;
+    return Math.max(0, (this.prepDeadline - performance.now()) / 1000);
+  }
+
+  startWaveNow(): void {
+    if (this.phase !== 'prep' || this.state.over) return;
+    this.prepDeadline = performance.now();
+    this.prepTimer = 0;
+    this.startWave();
+    audio.play('click', 0.6);
+  }
+
   togglePause(): void {
     if (this.state.over) return;
     this.state.paused = !this.state.paused;
-    if (this.state.paused) this.scene.pause();
-    else this.scene.resume();
+    if (this.state.paused) {
+      this.pausedAt = performance.now();
+      this.scene.pause();
+    } else {
+      if (this.pausedAt > 0) this.prepDeadline += performance.now() - this.pausedAt;
+      this.pausedAt = 0;
+      this.scene.resume();
+    }
   }
 
   restartGame(): void {
@@ -567,7 +662,7 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     const manager = this.scene.manager;
     manager.stop('UIScene');
     manager.stop('GameScene');
-    manager.start('GameScene');
+    manager.start('GameScene', { mode: this.mode });
   }
 
   goMenu(): void {

@@ -1,4 +1,5 @@
 import { Howl, Howler } from 'howler';
+import { getProgress, updateProgress } from './save';
 
 type SoundName =
   | 'shoot'
@@ -163,11 +164,7 @@ export class AudioMan {
   private volume = 0.55;
 
   constructor() {
-    try {
-      this.muted = localStorage.getItem('bs-muted') === '1';
-    } catch {
-      this.muted = false;
-    }
+    this.muted = getProgress().muted;
     Howler.mute(this.muted);
   }
 
@@ -202,11 +199,7 @@ export class AudioMan {
   setMuted(muted: boolean): void {
     this.muted = muted;
     Howler.mute(muted);
-    try {
-      localStorage.setItem('bs-muted', muted ? '1' : '0');
-    } catch {
-      /* private mode without storage still plays sound */
-    }
+    updateProgress({ muted });
   }
 
   toggle(): boolean {

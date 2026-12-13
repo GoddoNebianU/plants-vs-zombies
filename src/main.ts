@@ -6,7 +6,13 @@ import { MenuScene } from './scenes/MenuScene';
 import { GameScene } from './game/GameScene';
 import { UIScene } from './ui/UIScene';
 
-new Phaser.Game({
+declare global {
+  interface Window {
+    __PVZ_GAME__?: Phaser.Game;
+  }
+}
+
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'app',
   width: W,
@@ -29,6 +35,11 @@ new Phaser.Game({
   },
   scene: [BootScene, MenuScene, GameScene, UIScene],
 });
+
+// Dev-only handle for console tinkering and automated QA; never shipped in builds.
+if ((import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV) {
+  window.__PVZ_GAME__ = game;
+}
 
 const unlock = (): void => {
   audio.unlock();

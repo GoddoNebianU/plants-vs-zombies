@@ -22,6 +22,7 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
   armorMax: number;
   dead = false;
   host: ZombieHost;
+  private readonly speedScale: number;
 
   private shadow: Phaser.GameObjects.Image;
   private visual = '';
@@ -38,6 +39,8 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
     kind: ZombieType,
     row: number,
     host: ZombieHost,
+    hpScale = 1,
+    speedScale = 1,
   ) {
     const def = ZOMBIE_DEFS[kind];
     const base = kind === 'flag' ? 'zombie-flag' : kind === 'cone' ? 'zombie-cone' : kind === 'bucket' ? 'zombie-bucket' : 'zombie-normal';
@@ -45,10 +48,11 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
     this.kind = kind;
     this.row = row;
     this.def = def;
-    this.hp = def.hp;
-    this.armor = def.armor;
-    this.armorMax = def.armor;
+    this.hp = Math.round(def.hp * hpScale);
+    this.armor = Math.round(def.armor * hpScale);
+    this.armorMax = this.armor;
     this.host = host;
+    this.speedScale = speedScale;
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.setOrigin(0.5, 1);
@@ -118,7 +122,7 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
     } else {
       this.eatTimer = 0;
       this.setAngle(0);
-      const speed = this.def.speed * (slowed ? 0.5 : 1);
+      const speed = this.def.speed * (slowed ? 0.5 : 1) * this.speedScale;
       this.x -= speed * dt;
       if (!this.breachSent && this.x <= 224) {
         this.breachSent = true;

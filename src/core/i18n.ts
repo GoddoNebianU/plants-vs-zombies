@@ -1,4 +1,5 @@
 import type { PlantType, ZombieType } from './config';
+import { getProgress, updateProgress } from './save';
 
 export type Lang = 'en' | 'zh';
 
@@ -14,8 +15,16 @@ const EN = {
   'menu.soundOn': 'Sound on',
   'menu.soundOff': 'Sound off',
   'menu.madeHere': 'Every plant, zombie, and sound is drawn and synthesized in the browser.',
-  'menu.keys': '1-6 packets  ·  7 shovel  ·  Space pause  ·  M mute  ·  R restart',
+  'menu.keys': '1-6 packets  ·  7 shovel  ·  Space pause  ·  M mute  ·  Enter start',
   'menu.click': 'Click to begin. Sound starts on your first click.',
+  'menu.record': 'YOUR RECORD',
+  'menu.wins': 'Victories · {count}',
+  'menu.bestStars': 'Best rating',
+  'menu.bestWave': 'Best wave {wave}',
+  'menu.endless': 'Endless',
+  'menu.endlessLocked': 'Endless — win to unlock',
+  'menu.endlessHint': 'Each cycle: +10% waves, +8% zombie HP, +3% sun interval.',
+  'menu.endlessLockedHint': 'Win the day level once to unlock Endless.',
   'guide.title': 'Field guide',
   'guide.subtitle': 'What eats what, and what stops it.',
   'guide.close': 'Close',
@@ -54,6 +63,9 @@ const EN = {
   'hud.shovel': 'Shovel',
   'hud.noRefund': 'No refund',
   'hud.ready': 'GET READY',
+  'hud.readyIn': 'GET READY · {seconds}s',
+  'hud.startWave': 'Start wave now',
+  'hud.cycle': 'CYCLE {cycle}',
   'hud.wave': 'WAVE {wave} / {total}',
   'hud.secured': 'LAWN SECURED',
   'hud.overrun': 'OVERRUN',
@@ -82,6 +94,11 @@ const EN = {
   'over.loseSub':
     'They broke through on wave {wave}. The lawnmower can only save a row once.',
   'over.stats': '{defeated} of {total} zombies stopped  ·  Wave {wave} of {waves}',
+  'over.best': 'Best wave {wave}',
+  'over.bestEndless': 'Best wave {wave}  ·  Cycle {cycle}',
+  'over.newRecord': 'NEW RECORD — wave {wave}',
+  'over.newStars': 'Best rating improved',
+  'over.endlessUnlocked': 'ENDLESS UNLOCKED',
   'over.tip': 'Sunflowers pay for the whole lawn. Plant them early.',
   'over.playAgain': 'Play again',
   'over.menu': 'Main menu',
@@ -92,6 +109,7 @@ const EN = {
   'banner.wave': 'A wave of zombies is approaching!',
   'banner.waveN': 'Wave {wave} of {total}',
   'banner.win': 'Lawn secured!',
+  'banner.cycle': 'Cycle {cycle}. They keep coming.',
 
   'toast.nothingToDig': 'Nothing to dig up on that tile.',
   'toast.plantRemoved': 'Plant removed. The shovel offers no refunds.',
@@ -123,8 +141,16 @@ const ZH: Record<TranslationKey, string> = {
   'menu.soundOn': '声音开启',
   'menu.soundOff': '声音关闭',
   'menu.madeHere': '每一株植物、每一只僵尸和每一段音效都在浏览器里绘制或合成。',
-  'menu.keys': '1-6 选择植物  ·  7 铲子  ·  空格暂停  ·  M 静音  ·  R 重开',
+  'menu.keys': '1-6 选择植物  ·  7 铲子  ·  空格暂停  ·  M 静音  ·  回车开始',
   'menu.click': '点击开始。第一次点击后才会播放声音。',
+  'menu.record': '我的战绩',
+  'menu.wins': '通关 · {count}',
+  'menu.bestStars': '最佳评级',
+  'menu.bestWave': '最佳波数 {wave}',
+  'menu.endless': '无尽模式',
+  'menu.endlessLocked': '无尽模式 · 通关解锁',
+  'menu.endlessHint': '每循环一次：波次 +10%，僵尸生命 +8%，阳光间隔 +3%。',
+  'menu.endlessLockedHint': '先通关一次白天关卡，即可解锁无尽模式。',
   'guide.title': '战地手册',
   'guide.subtitle': '谁吃谁，以及什么能挡住它。',
   'guide.close': '关闭',
@@ -163,6 +189,9 @@ const ZH: Record<TranslationKey, string> = {
   'hud.shovel': '铲子',
   'hud.noRefund': '不退款',
   'hud.ready': '准备迎战',
+  'hud.readyIn': '准备迎战 · {seconds} 秒',
+  'hud.startWave': '立即开波',
+  'hud.cycle': '第 {cycle} 循环',
   'hud.wave': '第 {wave} / {total} 波',
   'hud.secured': '草坪守住了',
   'hud.overrun': '防线失守',
@@ -189,6 +218,11 @@ const ZH: Record<TranslationKey, string> = {
   'over.loseTitle': '僵尸吃掉了你的脑子',
   'over.loseSub': '它们在第 {wave} 波突破了防线。割草机每行只能救一次。',
   'over.stats': '已阻止 {defeated} / {total} 只僵尸  ·  第 {wave} / {waves} 波',
+  'over.best': '最佳波数 {wave}',
+  'over.bestEndless': '最佳波数 {wave}  ·  第 {cycle} 循环',
+  'over.newRecord': '新纪录：第 {wave} 波',
+  'over.newStars': '最佳评级提升',
+  'over.endlessUnlocked': '无尽模式已解锁',
   'over.tip': '向日葵能养活整片草坪，尽早种下它们。',
   'over.playAgain': '再来一局',
   'over.menu': '主菜单',
@@ -199,6 +233,7 @@ const ZH: Record<TranslationKey, string> = {
   'banner.wave': '一波僵尸正在接近！',
   'banner.waveN': '第 {wave} / {total} 波',
   'banner.win': '草坪守住了！',
+  'banner.cycle': '第 {cycle} 循环。它们还会再来。',
 
   'toast.nothingToDig': '这个格子上没有可挖的东西。',
   'toast.plantRemoved': '植物已移除。铲子不返还阳光。',
@@ -212,20 +247,9 @@ const ZH: Record<TranslationKey, string> = {
 };
 
 const DICTS: Record<Lang, Record<TranslationKey, string>> = { en: EN, zh: ZH };
-const STORAGE_KEY = 'bs-lang';
 const listeners = new Set<() => void>();
 
-function readStoredLang(): Lang {
-  try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === 'zh' || stored === 'en') return stored;
-  } catch {
-    /* storage may be unavailable in private mode */
-  }
-  return 'en';
-}
-
-let current: Lang = readStoredLang();
+let current: Lang = getProgress().lang;
 
 function applyDocumentLang(): void {
   document.documentElement.lang = current === 'zh' ? 'zh-CN' : 'en';
@@ -240,11 +264,7 @@ export function lang(): Lang {
 export function setLang(next: Lang): void {
   if (next === current) return;
   current = next;
-  try {
-    localStorage.setItem(STORAGE_KEY, next);
-  } catch {
-    /* the switch still works without persistence */
-  }
+  updateProgress({ lang: next });
   applyDocumentLang();
   for (const listener of [...listeners]) listener();
 }
