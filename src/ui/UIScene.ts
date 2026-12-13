@@ -9,9 +9,18 @@ import {
   type PlantType,
   type Tool,
 } from '../core/config';
+import {
+  onLangChange,
+  plantBlurb,
+  plantName,
+  renderMessage,
+  t,
+  type Message,
+} from '../core/i18n';
 import type { GameState } from '../core/state';
 import type { GameScene } from '../game/GameScene';
 import { UIButton, UI_FONT } from '../ui/Button';
+import { LanguageSwitch } from '../ui/LanguageSwitch';
 
 interface PacketView {
   type: PlantType;
@@ -23,6 +32,7 @@ interface PacketView {
   border: Phaser.GameObjects.Graphics;
   cool: Phaser.GameObjects.Graphics;
   veil: Phaser.GameObjects.Graphics;
+  nameText: Phaser.GameObjects.Text;
   costText: Phaser.GameObjects.Text;
   coolText: Phaser.GameObjects.Text;
   baseScale: number;
@@ -35,6 +45,7 @@ export class UIScene extends Phaser.Scene {
 
   private sunText!: Phaser.GameObjects.Text;
   private sunIcon!: Phaser.GameObjects.Image;
+  private sunLabel!: Phaser.GameObjects.Text;
   private packets: PacketView[] = [];
   private shovelView!: {
     container: Phaser.GameObjects.Container;
@@ -47,8 +58,20 @@ export class UIScene extends Phaser.Scene {
   private leftText!: Phaser.GameObjects.Text;
   private barGfx!: Phaser.GameObjects.Graphics;
   private infoText!: Phaser.GameObjects.Text;
+  private hintText!: Phaser.GameObjects.Text;
+  private shovelName!: Phaser.GameObjects.Text;
+  private shovelNote!: Phaser.GameObjects.Text;
   private pauseButton!: UIButton;
   private muteButton!: UIButton;
+  private pauseTitle!: Phaser.GameObjects.Text;
+  private pauseSubtitle!: Phaser.GameObjects.Text;
+  private pauseControls!: Phaser.GameObjects.Text;
+  private pauseResumeButton!: UIButton;
+  private pauseRestartButton!: UIButton;
+  private pauseMenuButton!: UIButton;
+  private overPlayButton!: UIButton;
+  private overMenuButton!: UIButton;
+  private overTip!: Phaser.GameObjects.Text;
 
   private bannerContainer!: Phaser.GameObjects.Container;
   private bannerText!: Phaser.GameObjects.Text;
@@ -71,6 +94,9 @@ export class UIScene extends Phaser.Scene {
   private lastDefeated = -1;
   private lastInfo = '';
   private lastMuted: boolean | null = null;
+  private lastBanner: Message | null = null;
+  private lastToast: Message | null = null;
+  private offLang: (() => void) | null = null;
 
   constructor() {
     super('UIScene');
@@ -88,6 +114,8 @@ export class UIScene extends Phaser.Scene {
     this.lastDefeated = -1;
     this.lastInfo = '';
     this.lastMuted = null;
+    this.lastBanner = null;
+    this.lastToast = null;
 
     this.buildSunBank();
     PLANT_ORDER.forEach((type, index) => {
@@ -108,7 +136,9 @@ export class UIScene extends Phaser.Scene {
     this.state.on('gameover', this.onGameOver);
 
     this.input.keyboard?.on('keydown', this.onKeyDown);
-
+    this.offLang = onLangChange(this.applyLanguage);
+    this.applyLanguage();
+ 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.onShutdown);
   }
 
@@ -150,7 +180,7 @@ export class UIScene extends Phaser.Scene {
         color: '#3a2610',
       })
       .setOrigin(0, 0.5);
-    this.makeText(72, 27, 'SUN', 10, '#8a6a3a');
+    this.sunLabel = this.makeText(72, 27, '', 10, '#8a6a3a');
   }
 
   private buildPacket(type: PlantType, x: number, y: number, hotkey: string): PacketView {
@@ -172,7 +202,7 @@ export class UIScene extends Phaser.Scene {
     const icon = this.add.image(w / 2, 55, type).setOrigin(0.5, 1).setScale(0.4);
     container.add(icon);
     const name = this.add
-      .text(w / 2, 59, def.name, {
+      .text(w / 2, 59, '', {
         fontFamily: UI_FONT,
         fontSize: '10px',
         fontStyle: 'bold',
@@ -235,6 +265,7 @@ export class UIScene extends Phaser.Scene {
       border,
       cool,
       veil,
+      nameText: name,
       costText,
       coolText,
       baseScale: 0.4,
@@ -269,24 +300,24 @@ export class UIScene extends Phaser.Scene {
 
     const icon = this.add.image(w / 2, 37, 'shovel').setOrigin(0.5, 0.5).setScale(0.68);
     container.add(icon);
-    const name = this.add
-      .text(w / 2, 61, 'Shovel', {
+    this.shovelName = this.add
+      .text(w / 2, 61, '', {
         fontFamily: UI_FONT,
         fontSize: '10px',
         fontStyle: 'bold',
         color: '#3b2712',
       })
       .setOrigin(0.5, 0);
-    container.add(name);
-    const note = this.add
-      .text(w / 2, 77, 'No refund', {
+    container.add(this.shovelName);
+    this.shovelNote = this.add
+      .text(w / 2, 77, '', {
         fontFamily: UI_FONT,
         fontSize: '8px',
         fontStyle: 'normal',
         color: '#8a5a2c',
       })
       .setOrigin(0.5, 0);
-    container.add(note);
+    container.add(this.shovelNote);
     const hot = this.add
       .text(7, 5, '7', {
         fontFamily: UI_FONT,
@@ -328,7 +359,7 @@ export class UIScene extends Phaser.Scene {
     g.fillRoundedRect(x, y, w, h, 12);
     g.lineStyle(2.5, 0x7a552b, 1);
     g.strokeRoundedRect(x, y, w, h, 12);
-    this.waveText = this.add.text(x + 18, y + 14, 'GET READY', {
+    this.waveText = this.add.text(x + 18, y + 14, t('hud.ready'), {
       fontFamily: UI_FONT,
       fontSize: '18px',
       fontStyle: 'bold',
@@ -374,8 +405,9 @@ export class UIScene extends Phaser.Scene {
   }
 
   private buildButtons(): void {
-    this.pauseButton = new UIButton(this, 1212, 33, 'Pause', () => this.gameScene.togglePause(), 100, 38, 'wood', 15);
-    this.muteButton = new UIButton(this, 1212, 77, 'Sound', () => this.toggleMute(), 100, 38, 'wood', 15);
+    this.pauseButton = new UIButton(this, 1212, 33, '', () => this.gameScene.togglePause(), 100, 38, 'wood', 15);
+    this.muteButton = new UIButton(this, 1212, 77, '', () => this.toggleMute(), 100, 38, 'wood', 15);
+    new LanguageSwitch(this, 1212, 121, 110, 30, 6000);
   }
 
   private buildHintBar(): void {
@@ -385,15 +417,15 @@ export class UIScene extends Phaser.Scene {
     g.lineStyle(1.5, 0x8a9b6a, 0.3);
     g.strokeRoundedRect(170, 650, 940, 58, 14);
     this.infoText = this.add
-      .text(640, 668, 'Pick a seed packet, then click a lawn tile. Click sun to collect it.', {
+      .text(640, 668, t('hud.defaultInfo'), {
         fontFamily: UI_FONT,
         fontSize: '14px',
         fontStyle: 'normal',
         color: '#f2e8cf',
       })
       .setOrigin(0.5, 0);
-    this.add
-      .text(640, 690, '1-6 packets   ·   7 shovel   ·   Space / P pause   ·   M mute   ·   R restart', {
+    this.hintText = this.add
+      .text(640, 690, '', {
         fontFamily: UI_FONT,
         fontSize: '11px',
         fontStyle: 'normal',
@@ -450,38 +482,60 @@ export class UIScene extends Phaser.Scene {
     g.lineStyle(1.5, 0xb08b52, 0.8);
     g.strokeRoundedRect(393, 149, 474, 404, 12);
     this.pauseOverlay.add(g);
-    const title = this.add
-      .text(630, 186, 'Paused', {
+    this.pauseTitle = this.add
+      .text(630, 186, '', {
         fontFamily: UI_FONT,
         fontSize: '38px',
         fontStyle: 'bold',
         color: '#3b2712',
       })
       .setOrigin(0.5);
-    this.pauseOverlay.add(title);
-    const sub = this.add
-      .text(630, 232, 'The lawn holds its breath.', {
+    this.pauseOverlay.add(this.pauseTitle);
+    this.pauseSubtitle = this.add
+      .text(630, 232, '', {
         fontFamily: UI_FONT,
         fontSize: '15px',
         fontStyle: 'normal',
         color: '#6b4a26',
       })
       .setOrigin(0.5);
-    this.pauseOverlay.add(sub);
-    this.pauseOverlay.add(
-      new UIButton(this, 630, 300, 'Resume', () => this.gameScene.togglePause(), 250, 50, 'leaf'),
+    this.pauseOverlay.add(this.pauseSubtitle);
+    this.pauseResumeButton = new UIButton(
+      this,
+      630,
+      300,
+      '',
+      () => this.gameScene.togglePause(),
+      250,
+      50,
+      'leaf',
     );
-    this.pauseOverlay.add(
-      new UIButton(this, 630, 362, 'Restart level', () => this.gameScene.restartGame(), 250, 50, 'wood'),
+    this.pauseRestartButton = new UIButton(
+      this,
+      630,
+      362,
+      '',
+      () => this.gameScene.restartGame(),
+      250,
+      50,
+      'wood',
     );
-    this.pauseOverlay.add(
-      new UIButton(this, 630, 424, 'Main menu', () => this.gameScene.goMenu(), 250, 50, 'dark'),
+    this.pauseMenuButton = new UIButton(
+      this,
+      630,
+      424,
+      '',
+      () => this.gameScene.goMenu(),
+      250,
+      50,
+      'dark',
     );
-    const controls = this.add
+    this.pauseOverlay.add([this.pauseResumeButton, this.pauseRestartButton, this.pauseMenuButton]);
+    this.pauseControls = this.add
       .text(
         630,
         486,
-        'Space or P resumes. 1-6 select a packet. 7 selects the shovel. R restarts.',
+        '',
         {
           fontFamily: UI_FONT,
           fontSize: '12px',
@@ -492,7 +546,7 @@ export class UIScene extends Phaser.Scene {
         },
       )
       .setOrigin(0.5, 0);
-    this.pauseOverlay.add(controls);
+    this.pauseOverlay.add(this.pauseControls);
   }
 
   private buildOverOverlay(): void {
@@ -541,25 +595,41 @@ export class UIScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0);
     this.overOverlay.add(this.overStats);
-    this.overOverlay.add(
-      new UIButton(this, 530, 382, 'Play again', () => this.gameScene.restartGame(), 190, 52, 'leaf'),
+    this.overPlayButton = new UIButton(
+      this,
+      530,
+      382,
+      '',
+      () => this.gameScene.restartGame(),
+      190,
+      52,
+      'leaf',
     );
-    this.overOverlay.add(
-      new UIButton(this, 730, 382, 'Main menu', () => this.gameScene.goMenu(), 190, 52, 'wood'),
+    this.overMenuButton = new UIButton(
+      this,
+      730,
+      382,
+      '',
+      () => this.gameScene.goMenu(),
+      190,
+      52,
+      'wood',
     );
-    const tip = this.add
-      .text(630, 448, 'Sunflowers pay for the whole lawn. Plant them early.', {
+    this.overOverlay.add([this.overPlayButton, this.overMenuButton]);
+    this.overTip = this.add
+      .text(630, 448, '', {
         fontFamily: UI_FONT,
         fontSize: '12px',
         fontStyle: 'normal',
         color: '#8a6a3a',
       })
       .setOrigin(0.5, 0);
-    this.overOverlay.add(tip);
+    this.overOverlay.add(this.overTip);
   }
 
-  private readonly onBanner = (text: string): void => {
-    const huge = text.toLowerCase().includes('huge');
+  private readonly onBanner = (entry: Message): void => {
+    this.lastBanner = entry;
+    const huge = entry.key === 'banner.huge';
     this.bannerGfx.clear();
     this.bannerGfx.fillStyle(0x0d1607, 0.45);
     this.bannerGfx.fillRoundedRect(-410, -25, 820, 58, 14);
@@ -567,7 +637,7 @@ export class UIScene extends Phaser.Scene {
     this.bannerGfx.fillRoundedRect(-412, -29, 820, 54, 13);
     this.bannerGfx.lineStyle(2.5, huge ? 0xff8a5a : 0x9bb86b, 0.9);
     this.bannerGfx.strokeRoundedRect(-412, -29, 820, 54, 13);
-    this.bannerText.setText(text);
+    this.bannerText.setText(renderMessage(entry));
     this.bannerText.setColor(huge ? '#ffe0c4' : '#f7e9c6');
     this.bannerText.setY(0);
     this.bannerTween?.kill();
@@ -585,14 +655,19 @@ export class UIScene extends Phaser.Scene {
       });
   };
 
-  private readonly onToast = (text: string): void => {
-    this.toastText.setText(text);
+  private fitToast(): void {
     const width = Math.min(720, Math.max(260, this.toastText.width + 52));
     this.toastGfx.clear();
     this.toastGfx.fillStyle(0x0b1408, 0.88);
     this.toastGfx.fillRoundedRect(-width / 2, -21, width, 42, 10);
     this.toastGfx.lineStyle(1.5, 0xc7b184, 0.45);
     this.toastGfx.strokeRoundedRect(-width / 2, -21, width, 42, 10);
+  }
+
+  private readonly onToast = (entry: Message): void => {
+    this.lastToast = entry;
+    this.toastText.setText(renderMessage(entry));
+    this.fitToast();
     this.toastTween?.kill();
     this.toastContainer.setVisible(true).setAlpha(0).setY(564);
     this.toastTween = gsap
@@ -612,25 +687,66 @@ export class UIScene extends Phaser.Scene {
     gsap.fromTo(this.sunIcon, { scale: 0.52 }, { scale: 0.42, duration: 0.35, ease: 'back.out(2)' });
   };
 
-  private readonly onGameOver = (result: 'win' | 'lose'): void => {
-    this.pauseOverlay.setVisible(false);
-    this.waveText.setText(result === 'win' ? 'LAWN SECURED' : 'OVERRUN');
+  private renderOver(result: 'win' | 'lose'): void {
+    this.waveText.setText(t(result === 'win' ? 'hud.secured' : 'hud.overrun'));
     if (result === 'win') {
-      this.overTitle.setText('Lawn secured').setColor('#3f7a22');
-      this.overSub.setText(
-        'All ten waves are compost. The house still stands, and the sunflowers are taking a bow.',
-      );
+      this.overTitle.setText(t('over.winTitle')).setColor('#3f7a22');
+      this.overSub.setText(t('over.winSub'));
     } else {
-      this.overTitle.setText('The zombies ate your brains').setColor('#8e2b22');
-      this.overSub.setText(
-        `They broke through on wave ${this.state.wave}. The lawnmower can only save a row once.`,
-      );
+      this.overTitle.setText(t('over.loseTitle')).setColor('#8e2b22');
+      this.overSub.setText(t('over.loseSub', { wave: this.state.wave }));
     }
     this.overStats.setText(
-      `${this.state.defeated} of ${this.state.totalZombies} zombies stopped  ·  Wave ${this.state.wave} of ${this.state.totalWaves}`,
+      t('over.stats', {
+        defeated: this.state.defeated,
+        total: this.state.totalZombies,
+        wave: this.state.wave,
+        waves: this.state.totalWaves,
+      }),
     );
+  }
+
+  private readonly onGameOver = (result: 'win' | 'lose'): void => {
+    this.pauseOverlay.setVisible(false);
+    this.renderOver(result);
     this.overOverlay.setVisible(true).setAlpha(0);
     gsap.to(this.overOverlay, { alpha: 1, duration: 0.35, ease: 'power2.out' });
+  };
+
+  private readonly applyLanguage = (): void => {
+    if (!this.state) return;
+    this.sunLabel.setText(t('hud.sun'));
+    for (const packet of this.packets) packet.nameText.setText(plantName(packet.type));
+    this.shovelName.setText(t('hud.shovel'));
+    this.shovelNote.setText(t('hud.noRefund'));
+    this.hintText.setText(t('hud.hint'));
+    this.pauseButton.setLabel(t('hud.pause'));
+    this.muteButton.setLabel(this.state.muted ? t('hud.muted') : t('hud.sound'));
+    this.pauseTitle.setText(t('pause.title'));
+    this.pauseSubtitle.setText(t('pause.subtitle'));
+    this.pauseResumeButton.setLabel(t('pause.resume'));
+    this.pauseRestartButton.setLabel(t('pause.restart'));
+    this.pauseMenuButton.setLabel(t('pause.menu'));
+    this.pauseControls.setText(t('pause.controls'));
+    this.overPlayButton.setLabel(t('over.playAgain'));
+    this.overMenuButton.setLabel(t('over.menu'));
+    this.overTip.setText(t('over.tip'));
+
+    if (this.lastBanner && this.bannerContainer.visible) {
+      this.bannerText.setText(renderMessage(this.lastBanner));
+    }
+    if (this.lastToast && this.toastContainer.visible) {
+      this.toastText.setText(renderMessage(this.lastToast));
+      this.fitToast();
+    }
+
+    this.lastSun = -1;
+    this.lastWave = -1;
+    this.lastDefeated = -1;
+    this.lastInfo = '';
+    this.lastMuted = null;
+    if (this.state.over) this.renderOver(this.state.over);
+    this.update();
   };
 
   private toggleMute(): void {
@@ -698,7 +814,9 @@ export class UIScene extends Phaser.Scene {
         packet.cool.moveTo(2, 2 + h);
         packet.cool.lineTo(packet.width - 2, 2 + h);
         packet.cool.strokePath();
-        packet.coolText.setText(`${Math.ceil(remain)}s`).setVisible(true);
+        packet.coolText
+          .setText(t('hud.cooldown', { seconds: Math.ceil(remain) }))
+          .setVisible(true);
       } else {
         packet.coolText.setVisible(false);
       }
@@ -728,29 +846,31 @@ export class UIScene extends Phaser.Scene {
       this.lastWave = state.wave;
       this.waveText.setText(
         state.over
-          ? state.over === 'win'
-            ? 'LAWN SECURED'
-            : 'OVERRUN'
+          ? t(state.over === 'win' ? 'hud.secured' : 'hud.overrun')
           : state.wave === 0
-            ? 'GET READY'
-            : `WAVE ${state.wave} / ${state.totalWaves}`,
+            ? t('hud.ready')
+            : t('hud.wave', { wave: state.wave, total: state.totalWaves }),
       );
     }
     if (state.defeated !== this.lastDefeated) {
       this.lastDefeated = state.defeated;
       this.drawBar(state.defeated / state.totalZombies);
-      this.leftText.setText(`${state.zombiesLeft} zombies left`);
+      this.leftText.setText(t('hud.zombiesLeft', { count: state.zombiesLeft }));
     }
 
     const tool: Tool = state.selected;
     let info: string;
     if (tool === 'shovel') {
-      info = 'Shovel selected: click a plant to dig it up. No refund.';
+      info = t('hud.shovelInfo');
     } else if (tool) {
       const def = PLANT_DEFS[tool];
-      info = `${def.name}  ·  ${def.cost} sun  ·  ${def.blurb}`;
+      info = t('hud.plantInfo', {
+        name: plantName(tool),
+        cost: def.cost,
+        blurb: plantBlurb(tool),
+      });
     } else {
-      info = 'Pick a seed packet, then click a lawn tile. Click sun to collect it.';
+      info = t('hud.defaultInfo');
     }
     if (info !== this.lastInfo) {
       this.lastInfo = info;
@@ -759,7 +879,7 @@ export class UIScene extends Phaser.Scene {
 
     if (state.muted !== this.lastMuted) {
       this.lastMuted = state.muted;
-      this.muteButton.setLabel(state.muted ? 'Muted' : 'Sound');
+      this.muteButton.setLabel(state.muted ? t('hud.muted') : t('hud.sound'));
     }
 
     this.pauseOverlay.setVisible(state.paused && !state.over);
@@ -768,6 +888,8 @@ export class UIScene extends Phaser.Scene {
   }
 
   private onShutdown(): void {
+    this.offLang?.();
+    this.offLang = null;
     const input = this.input as Phaser.Input.InputPlugin | undefined;
     input?.keyboard?.off('keydown', this.onKeyDown);
     this.bannerTween?.kill();

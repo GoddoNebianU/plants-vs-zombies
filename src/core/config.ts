@@ -28,68 +28,47 @@ export type Tool = PlantType | 'shovel' | null;
 
 export interface PlantDef {
   type: PlantType;
-  name: string;
   cost: number;
   cooldown: number;
   hp: number;
-  blurb: string;
-  accent: number;
 }
 
 export const PLANT_DEFS: Record<PlantType, PlantDef> = {
   sunflower: {
     type: 'sunflower',
-    name: 'Sunflower',
     cost: 50,
     cooldown: 7,
     hp: 300,
-    blurb: 'Makes 25 sun every 10 seconds',
-    accent: 0xf4c430,
   },
   peashooter: {
     type: 'peashooter',
-    name: 'Peashooter',
     cost: 100,
     cooldown: 7,
     hp: 300,
-    blurb: 'Fires a pea every 1.4 seconds',
-    accent: 0x62b53c,
   },
   wallnut: {
     type: 'wallnut',
-    name: 'Wall-nut',
     cost: 50,
     cooldown: 24,
     hp: 1400,
-    blurb: 'Soaks up damage so others can shoot',
-    accent: 0xa9743f,
   },
   snowpea: {
     type: 'snowpea',
-    name: 'Snow Pea',
     cost: 175,
     cooldown: 8,
     hp: 300,
-    blurb: 'Slows zombies to half speed',
-    accent: 0x72d7ef,
   },
   cherrybomb: {
     type: 'cherrybomb',
-    name: 'Cherry Bomb',
     cost: 150,
     cooldown: 32,
     hp: 250,
-    blurb: 'Explodes in a 3x3 area after a short fuse',
-    accent: 0xd93a2f,
   },
   repeater: {
     type: 'repeater',
-    name: 'Repeater',
     cost: 200,
     cooldown: 8,
     hp: 300,
-    blurb: 'Fires two peas per volley',
-    accent: 0x3f8f34,
   },
 };
 
@@ -106,18 +85,16 @@ export type ZombieType = 'normal' | 'cone' | 'bucket' | 'flag';
 
 export interface ZombieDef {
   type: ZombieType;
-  name: string;
   hp: number;
   armor: number;
   speed: number;
-  label: string;
 }
 
 export const ZOMBIE_DEFS: Record<ZombieType, ZombieDef> = {
-  normal: { type: 'normal', name: 'Zombie', hp: 220, armor: 0, speed: 21, label: 'Basic' },
-  cone: { type: 'cone', name: 'Conehead', hp: 220, armor: 340, speed: 20, label: 'Armored' },
-  bucket: { type: 'bucket', name: 'Buckethead', hp: 220, armor: 760, speed: 18, label: 'Heavy armor' },
-  flag: { type: 'flag', name: 'Flag Zombie', hp: 260, armor: 0, speed: 29, label: 'Wave leader' },
+  normal: { type: 'normal', hp: 220, armor: 0, speed: 21 },
+  cone: { type: 'cone', hp: 220, armor: 340, speed: 20 },
+  bucket: { type: 'bucket', hp: 220, armor: 760, speed: 18 },
+  flag: { type: 'flag', hp: 260, armor: 0, speed: 29 },
 };
 
 export const START_SUN = 200;

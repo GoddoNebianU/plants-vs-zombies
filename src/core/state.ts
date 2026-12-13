@@ -7,11 +7,12 @@ import {
   type PlantType,
   type Tool,
 } from './config';
+import type { Message } from './i18n';
 
 export type GameEvents = {
-  banner: [string];
+  banner: [Message];
   gameover: ['win' | 'lose'];
-  toast: [string];
+  toast: [Message];
   sunCollected: [number];
 };
 

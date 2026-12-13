@@ -19,6 +19,7 @@ import {
   type Tool,
   type ZombieType,
 } from '../core/config';
+import { message } from '../core/i18n';
 import { GameState } from '../core/state';
 import { Lawnmower } from '../game/Lawnmower';
 import { Pea } from '../game/Pea';
@@ -123,7 +124,7 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
 
     this.scene.launch('UIScene', { state: this.state });
     this.time.delayedCall(600, () => {
-      if (!this.state.over) this.state.emit('banner', 'Zombies are coming. Plant your defenses.');
+      if (!this.state.over) this.state.emit('banner', message('banner.intro'));
     });
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -187,7 +188,7 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
       this.prepTimer -= dt;
       if (!this.warned && this.prepTimer < 2.2) {
         this.warned = true;
-        this.state.emit('banner', 'First wave incoming!');
+        this.state.emit('banner', message('banner.first'));
       }
       if (this.prepTimer <= 0) this.startWave();
       return;
@@ -230,13 +231,13 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     this.waveCursor += 1;
     const final = index === WAVES.length - 1;
     if (final) {
-      this.state.emit('banner', 'A huge wave of zombies is approaching!');
+      this.state.emit('banner', message('banner.huge'));
       audio.play('wave', 1);
     } else if (index === 4) {
-      this.state.emit('banner', 'A wave of zombies is approaching!');
+      this.state.emit('banner', message('banner.wave'));
       audio.play('wave', 0.7);
     } else if (index > 0) {
-      this.state.emit('banner', `Wave ${index + 1} of ${WAVES.length}`);
+      this.state.emit('banner', message('banner.waveN', { wave: index + 1, total: WAVES.length }));
     }
   }
 
@@ -260,7 +261,7 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     if (result === 'win') {
       audio.play('win', 0.9);
       this.cameras.main.flash(500, 255, 240, 170);
-      this.state.emit('banner', 'Lawn secured!');
+      this.state.emit('banner', message('banner.win'));
       this.state.emit('gameover', 'win');
     } else {
       audio.play('lose', 0.9);
@@ -279,30 +280,30 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     const existing = this.grid[cell.row][cell.col];
     if (tool === 'shovel') {
       if (!existing) {
-        this.state.emit('toast', 'Nothing to dig up on that tile.');
+        this.state.emit('toast', message('toast.nothingToDig'));
         audio.play('error', 0.35);
         return;
       }
       existing.remove('dug');
       this.state.selected = null;
-      this.state.emit('toast', 'Plant removed. The shovel offers no refunds.');
+      this.state.emit('toast', message('toast.plantRemoved'));
       audio.play('click');
       this.burst(existing.x, existing.y - 30, 'leaf-bit', 7, 0x5a9a36, 130, 1);
       return;
     }
     const def = PLANT_DEFS[tool];
     if (existing) {
-      this.state.emit('toast', 'That tile already has a plant.');
+      this.state.emit('toast', message('toast.tileOccupied'));
       audio.play('error', 0.35);
       return;
     }
     if (this.state.cooldowns[tool] > 0) {
-      this.state.emit('toast', `${def.name} is still recharging.`);
+      this.state.emit('toast', message('toast.recharging', { plant: tool }));
       audio.play('error', 0.35);
       return;
     }
     if (this.state.sun < def.cost) {
-      this.state.emit('toast', `Not enough sun for ${def.name}.`);
+      this.state.emit('toast', message('toast.notEnoughSun', { plant: tool }));
       audio.play('error', 0.35);
       return;
     }
@@ -510,7 +511,7 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
     const mower = this.mowers[zombie.row];
     if (mower && mower.mode === 'idle') {
       mower.start();
-      this.state.emit('toast', 'Lawnmower deployed!');
+      this.state.emit('toast', message('toast.mower'));
       return;
     }
     if (!mower || mower.mode === 'gone') {
@@ -530,12 +531,12 @@ export class GameScene extends Phaser.Scene implements PlantHost, ZombieHost {
       return;
     }
     if (this.state.cooldowns[tool] > 0) {
-      this.state.emit('toast', `${PLANT_DEFS[tool].name} is still recharging.`);
+      this.state.emit('toast', message('toast.recharging', { plant: tool }));
       audio.play('error', 0.3);
       return;
     }
     if (this.state.sun < PLANT_DEFS[tool].cost) {
-      this.state.emit('toast', `Not enough sun for ${PLANT_DEFS[tool].name}.`);
+      this.state.emit('toast', message('toast.notEnoughSun', { plant: tool }));
       audio.play('error', 0.3);
       return;
     }

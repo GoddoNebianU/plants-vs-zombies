@@ -2,14 +2,16 @@ import Phaser from 'phaser';
 import gsap from 'gsap';
 import { audio } from '../core/audio';
 import { PLANT_DEFS, PLANT_ORDER, W, ZOMBIE_DEFS, type ZombieType } from '../core/config';
+import {
+  onLangChange,
+  plantBlurb,
+  plantName,
+  t,
+  zombieBlurb,
+  zombieName,
+} from '../core/i18n';
 import { UIButton, UI_FONT } from '../ui/Button';
-
-const ZOMBIE_BLURB: Record<ZombieType, string> = {
-  normal: 'Shambles in and eats whatever stands in front of it.',
-  cone: 'A traffic cone soaks up 340 damage before the head is exposed.',
-  bucket: 'A metal bucket absorbs 760 damage. Heavy, slow, stubborn.',
-  flag: 'Leads the big waves. Moves faster than the rest of the horde.',
-};
+import { LanguageSwitch } from '../ui/LanguageSwitch';
 
 export class MenuScene extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Container;
@@ -17,128 +19,167 @@ export class MenuScene extends Phaser.Scene {
   private guideOpen = false;
   private starting = false;
   private titleGroup: Phaser.GameObjects.GameObject[] = [];
+  private updaters: Array<() => void> = [];
+  private offLang: (() => void) | null = null;
 
   constructor() {
     super('MenuScene');
   }
 
+  private localize<T extends Phaser.GameObjects.Text>(obj: T, render: () => string): T {
+    this.updaters.push(() => obj.setText(render()));
+    obj.setText(render());
+    return obj;
+  }
+
+  private localizeButton(button: UIButton, render: () => string): UIButton {
+    this.updaters.push(() => button.setLabel(render()));
+    button.setLabel(render());
+    return button;
+  }
+
+  private applyLanguage = (): void => {
+    for (const update of this.updaters) update();
+  };
+
   create(): void {
     this.guideOpen = false;
     this.starting = false;
+    this.updaters = [];
     this.add.image(0, 0, 'menu-bg').setOrigin(0).setDepth(-20);
     this.cameras.main.fadeIn(450, 0, 0, 0);
 
     const FONT = UI_FONT;
-    const title = this.add
-      .text(112, 142, 'PLANTS', {
-        fontFamily: FONT,
-        fontSize: '96px',
-        fontStyle: 'bold',
-        color: '#94d84f',
-        stroke: '#1b2d10',
-        strokeThickness: 14,
-      })
-      .setDepth(10);
+    const title = this.localize(
+      this.add
+        .text(112, 142, '', {
+          fontFamily: FONT,
+          fontSize: '96px',
+          fontStyle: 'bold',
+          color: '#94d84f',
+          stroke: '#1b2d10',
+          strokeThickness: 14,
+        })
+        .setDepth(10),
+      () => t('menu.plants'),
+    );
     title.setShadow(0, 8, 'rgba(0, 0, 0, 0.5)', 10, false, true);
-    const versus = this.add
-      .text(118, 268, 'vs.', {
-        fontFamily: FONT,
-        fontSize: '44px',
-        fontStyle: 'italic',
-        color: '#f4e7c8',
-        stroke: '#1b2d10',
-        strokeThickness: 8,
-      })
-      .setDepth(10);
-    const zombies = this.add
-      .text(226, 246, 'ZOMBIES', {
-        fontFamily: FONT,
-        fontSize: '92px',
-        fontStyle: 'bold',
-        color: '#c9b6dd',
-        stroke: '#291f38',
-        strokeThickness: 14,
-      })
-      .setDepth(10);
+    const versus = this.localize(
+      this.add
+        .text(118, 268, '', {
+          fontFamily: FONT,
+          fontSize: '44px',
+          fontStyle: 'italic',
+          color: '#f4e7c8',
+          stroke: '#1b2d10',
+          strokeThickness: 8,
+        })
+        .setDepth(10),
+      () => t('menu.vs'),
+    );
+    const zombies = this.localize(
+      this.add
+        .text(226, 246, '', {
+          fontFamily: FONT,
+          fontSize: '92px',
+          fontStyle: 'bold',
+          color: '#c9b6dd',
+          stroke: '#291f38',
+          strokeThickness: 14,
+        })
+        .setDepth(10),
+      () => t('menu.zombies'),
+    );
     zombies.setShadow(0, 8, 'rgba(0, 0, 0, 0.5)', 10, false, true);
     this.titleGroup = [title, versus, zombies];
 
-    const tagline = this.add
-      .text(120, 372, 'Ten waves. Five lanes. One very nervous house.', {
-        fontFamily: FONT,
-        fontSize: '20px',
-        fontStyle: 'normal',
-        color: '#f0e2c4',
-      })
-      .setDepth(10);
+    const tagline = this.localize(
+      this.add
+        .text(120, 372, '', {
+          fontFamily: FONT,
+          fontSize: '20px',
+          fontStyle: 'normal',
+          color: '#f0e2c4',
+        })
+        .setDepth(10),
+      () => t('menu.tagline'),
+    );
     tagline.setShadow(0, 3, 'rgba(0, 0, 0, 0.55)', 4, false, true);
 
-    const startButton = new UIButton(
-      this,
-      278,
-      458,
-      'Start the defense',
-      () => this.startGame(),
-      318,
-      62,
-      'leaf',
-      21,
-    ).setDepth(20);
-    const guideButton = new UIButton(
-      this,
-      278,
-      532,
-      'How to play',
-      () => this.openGuide(),
-      318,
-      50,
-      'wood',
-      17,
-    ).setDepth(20);
+    const startButton = this.localizeButton(
+      new UIButton(this, 278, 458, '', () => this.startGame(), 318, 62, 'leaf', 21).setDepth(20),
+      () => t('menu.start'),
+    );
+    const guideButton = this.localizeButton(
+      new UIButton(this, 278, 532, '', () => this.openGuide(), 318, 50, 'wood', 17).setDepth(20),
+      () => t('menu.how'),
+    );
     this.muteButton = new UIButton(
       this,
       1164,
-      48,
-      audio.isMuted() ? 'Sound off' : 'Sound on',
+      96,
+      audio.isMuted() ? t('menu.soundOff') : t('menu.soundOn'),
       () => {
         audio.toggle();
-        this.muteButton.setLabel(audio.isMuted() ? 'Sound off' : 'Sound on');
+        this.applyLanguage();
       },
       154,
-      44,
+      40,
       'dark',
       15,
     ).setDepth(20);
+    this.localizeButton(this.muteButton, () =>
+      audio.isMuted() ? t('menu.soundOff') : t('menu.soundOn'),
+    );
+    new LanguageSwitch(this, 1164, 44, 132, 36, 2500);
 
-    const madeHere = this.add
-      .text(120, 612, 'Every plant, zombie, and sound is drawn and synthesized in the browser.', {
-        fontFamily: FONT,
-        fontSize: '13px',
-        fontStyle: 'normal',
-        color: '#cfc5ae',
-      })
-      .setDepth(10);
+    const madeHere = this.localize(
+      this.add
+        .text(120, 612, '', {
+          fontFamily: FONT,
+          fontSize: '13px',
+          fontStyle: 'normal',
+          color: '#cfc5ae',
+        })
+        .setDepth(10),
+      () => t('menu.madeHere'),
+    );
     madeHere.setShadow(0, 2, 'rgba(0, 0, 0, 0.6)', 3, false, true);
-    const keys = this.add
-      .text(120, 638, '1-6 packets  ·  7 shovel  ·  Space pause  ·  M mute  ·  R restart', {
-        fontFamily: FONT,
-        fontSize: '12px',
-        fontStyle: 'normal',
-        color: '#b8ad94',
-      })
-      .setDepth(10);
+    const keys = this.localize(
+      this.add
+        .text(120, 638, '', {
+          fontFamily: FONT,
+          fontSize: '12px',
+          fontStyle: 'normal',
+          color: '#b8ad94',
+        })
+        .setDepth(10),
+      () => t('menu.keys'),
+    );
+    keys.setDepth(10);
 
     this.buildDecorations();
     this.buildGuide();
 
-    this.add
-      .text(120, 682, 'Click to begin. Sound starts on your first click.', {
-        fontFamily: FONT,
-        fontSize: '12px',
-        fontStyle: 'normal',
-        color: '#a89d87',
-      })
-      .setDepth(10);
+    this.localize(
+      this.add
+        .text(120, 682, '', {
+          fontFamily: FONT,
+          fontSize: '12px',
+          fontStyle: 'normal',
+          color: '#a89d87',
+        })
+        .setDepth(10),
+      () => t('menu.click'),
+    );
+
+    this.offLang = onLangChange(this.applyLanguage);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.offLang?.();
+      this.offLang = null;
+      gsap.killTweensOf(this.titleGroup);
+      gsap.killTweensOf(this.guide);
+    });
 
     gsap.from(this.titleGroup, {
       y: '+=24',
@@ -168,13 +209,8 @@ export class MenuScene extends Phaser.Scene {
       }
       if (event.key === 'm' || event.key === 'M') {
         audio.toggle();
-        this.muteButton.setLabel(audio.isMuted() ? 'Sound off' : 'Sound on');
+        this.applyLanguage();
       }
-    });
-
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      gsap.killTweensOf(this.titleGroup);
-      gsap.killTweensOf(this.guide);
     });
   }
 
@@ -246,42 +282,59 @@ export class MenuScene extends Phaser.Scene {
     g.strokePath();
     this.guide.add(g);
 
-    const title = this.add
-      .text(170, 92, 'Field guide', {
-        fontFamily: FONT,
-        fontSize: '32px',
-        fontStyle: 'bold',
-        color: '#3b2712',
-      })
-      .setOrigin(0, 0);
-    this.guide.add(title);
-    this.guide.add(
+    const title = this.localize(
       this.add
-        .text(170, 132, 'What eats what, and what stops it.', {
+        .text(170, 92, '', {
           fontFamily: FONT,
-          fontSize: '14px',
-          fontStyle: 'normal',
-          color: '#7a552b',
+          fontSize: '32px',
+          fontStyle: 'bold',
+          color: '#3b2712',
         })
         .setOrigin(0, 0),
+      () => t('guide.title'),
     );
-    this.guide.add(new UIButton(this, 1060, 110, 'Close', () => this.closeGuide(), 100, 40, 'wood', 14));
+    this.guide.add(title);
+    this.guide.add(
+      this.localize(
+        this.add
+          .text(170, 132, '', {
+            fontFamily: FONT,
+            fontSize: '14px',
+            fontStyle: 'normal',
+            color: '#7a552b',
+          })
+          .setOrigin(0, 0),
+        () => t('guide.subtitle'),
+      ),
+    );
+    this.guide.add(
+      this.localizeButton(
+        new UIButton(this, 1060, 110, '', () => this.closeGuide(), 100, 40, 'wood', 14),
+        () => t('guide.close'),
+      ),
+    );
 
     this.guide.add(
-      this.add.text(175, 170, 'Plants', {
-        fontFamily: FONT,
-        fontSize: '19px',
-        fontStyle: 'bold',
-        color: '#3f7a22',
-      }),
+      this.localize(
+        this.add.text(175, 170, '', {
+          fontFamily: FONT,
+          fontSize: '19px',
+          fontStyle: 'bold',
+          color: '#3f7a22',
+        }),
+        () => t('guide.plants'),
+      ),
     );
     this.guide.add(
-      this.add.text(680, 170, 'Zombies', {
-        fontFamily: FONT,
-        fontSize: '19px',
-        fontStyle: 'bold',
-        color: '#6b3f7d',
-      }),
+      this.localize(
+        this.add.text(680, 170, '', {
+          fontFamily: FONT,
+          fontSize: '19px',
+          fontStyle: 'bold',
+          color: '#6b3f7d',
+        }),
+        () => t('guide.zombies'),
+      ),
     );
 
     PLANT_ORDER.forEach((type, index) => {
@@ -289,29 +342,38 @@ export class MenuScene extends Phaser.Scene {
       const y = 208 + index * 57;
       this.guide.add(this.add.image(215, y + 44, type).setOrigin(0.5, 1).setScale(0.38));
       this.guide.add(
-        this.add.text(245, y + 2, def.name, {
-          fontFamily: FONT,
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#3b2712',
-        }),
+        this.localize(
+          this.add.text(245, y + 2, '', {
+            fontFamily: FONT,
+            fontSize: '14px',
+            fontStyle: 'bold',
+            color: '#3b2712',
+          }),
+          () => plantName(type),
+        ),
       );
       this.guide.add(
-        this.add.text(245, y + 21, `${def.cost} sun`, {
-          fontFamily: FONT,
-          fontSize: '11px',
-          fontStyle: 'normal',
-          color: '#8a5a2c',
-        }),
+        this.localize(
+          this.add.text(245, y + 21, '', {
+            fontFamily: FONT,
+            fontSize: '11px',
+            fontStyle: 'normal',
+            color: '#8a5a2c',
+          }),
+          () => t('unit.sun', { value: def.cost }),
+        ),
       );
       this.guide.add(
-        this.add.text(405, y + 8, def.blurb, {
-          fontFamily: FONT,
-          fontSize: '11px',
-          fontStyle: 'normal',
-          color: '#4a3518',
-          wordWrap: { width: 225 },
-        }),
+        this.localize(
+          this.add.text(405, y + 8, '', {
+            fontFamily: FONT,
+            fontSize: '11px',
+            fontStyle: 'normal',
+            color: '#4a3518',
+            wordWrap: { width: 225 },
+          }),
+          () => plantBlurb(type),
+        ),
       );
       if (index < PLANT_ORDER.length - 1) {
         const line = this.add.graphics();
@@ -330,58 +392,72 @@ export class MenuScene extends Phaser.Scene {
       const texture = `zombie-${type === 'normal' ? 'normal' : type}-0`;
       this.guide.add(this.add.image(720, y + 50, texture).setOrigin(0.5, 1).setScale(0.34));
       this.guide.add(
-        this.add.text(755, y + 2, def.name, {
-          fontFamily: FONT,
-          fontSize: '14px',
-          fontStyle: 'bold',
-          color: '#3b2712',
-        }),
+        this.localize(
+          this.add.text(755, y + 2, '', {
+            fontFamily: FONT,
+            fontSize: '14px',
+            fontStyle: 'bold',
+            color: '#3b2712',
+          }),
+          () => zombieName(type),
+        ),
       );
       this.guide.add(
-        this.add.text(755, y + 21, `${def.hp + def.armor} total HP`, {
-          fontFamily: FONT,
-          fontSize: '11px',
-          fontStyle: 'normal',
-          color: '#8a5a2c',
-        }),
+        this.localize(
+          this.add.text(755, y + 21, '', {
+            fontFamily: FONT,
+            fontSize: '11px',
+            fontStyle: 'normal',
+            color: '#8a5a2c',
+          }),
+          () => t('unit.totalHp', { value: def.hp + def.armor }),
+        ),
       );
       this.guide.add(
-        this.add.text(845, y + 8, ZOMBIE_BLURB[type], {
-          fontFamily: FONT,
-          fontSize: '11px',
-          fontStyle: 'normal',
-          color: '#4a3518',
-          wordWrap: { width: 240 },
-        }),
+        this.localize(
+          this.add.text(845, y + 8, '', {
+            fontFamily: FONT,
+            fontSize: '11px',
+            fontStyle: 'normal',
+            color: '#4a3518',
+            wordWrap: { width: 240 },
+          }),
+          () => zombieBlurb(type),
+        ),
       );
     });
 
     this.guide.add(
-      this.add.text(
-        175,
-        548,
-        'Sun falls from the sky and sunflowers make more. Packets cost sun and recharge. Click a packet, then a lawn tile. Every row has one lawnmower; after it runs, a zombie that reaches the house ends the run. The shovel removes a plant and pays nothing back.',
-        {
+      this.localize(
+        this.add.text(175, 542, '', {
           fontFamily: FONT,
           fontSize: '12px',
           fontStyle: 'normal',
           color: '#4a3518',
           wordWrap: { width: 920 },
           lineSpacing: 4,
-        },
+        }),
+        () => t('guide.instructions'),
       ),
     );
 
     this.guide.add(
-      new UIButton(this, 520, 618, 'Start the defense', () => this.startGame(), 230, 44, 'leaf', 16),
+      this.localizeButton(
+        new UIButton(this, 520, 624, '', () => this.startGame(), 230, 44, 'leaf', 16),
+        () => t('guide.start'),
+      ),
     );
     this.guide.add(
-      new UIButton(this, 760, 618, 'Back to the menu', () => this.closeGuide(), 230, 44, 'wood', 16),
+      this.localizeButton(
+        new UIButton(this, 760, 624, '', () => this.closeGuide(), 230, 44, 'wood', 16),
+        () => t('guide.back'),
+      ),
     );
   }
 
   private openGuide(): void {
     this.guideOpen = true;
+    this.muteButton.setVisible(false);
     this.guide.setVisible(true).setAlpha(0);
     gsap.to(this.guide, { alpha: 1, duration: 0.22, ease: 'power2.out' });
   }
@@ -393,7 +469,10 @@ export class MenuScene extends Phaser.Scene {
       alpha: 0,
       duration: 0.18,
       ease: 'power1.in',
-      onComplete: () => this.guide.setVisible(false),
+      onComplete: () => {
+        this.guide.setVisible(false);
+        this.muteButton.setVisible(true);
+      },
     });
   }
 
