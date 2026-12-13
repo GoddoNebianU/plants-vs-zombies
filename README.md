@@ -94,7 +94,8 @@ bun run preview  # serve dist/ on http://localhost:5176
 Checked on 2026-12-13 against Bun 1.4.5 and Chromium:
 
 - `bun run build` passes: TypeScript reports zero errors, Vite transforms 673 modules, and emits `dist/assets/index-*.js` at 1,672.58 kB (404.36 kB gzip) plus 0.40 kB of CSS.
-- Headless Chromium at 1280 × 720, against the Vite dev server: the menu renders, **Start the defense** enters the lawn, seed packets plant Sunflower / Peashooter / Wall-nut, sun is collected by click, wave 1 spawns and advances, and pause/resume works. No console errors or page exceptions were recorded.
+- Headless Chromium at a 1280 × 720 viewport, against the Vite dev server: the menu renders, **Start the defense** enters the lawn, seed packets plant Sunflower / Peashooter / Wall-nut, sun is collected by click, wave 1 spawns and advances, pause/resume works, the mute toggle persists to `localStorage`, and `R` resets the lawn. No console errors or page exceptions were recorded.
+- `bun run preview` serves the built `dist/` on port 5176 and renders the menu with zero console errors (the only failed request is the absent `/favicon.ico`).
 - The two screenshots above are captures of that run, not mockups.
 - A full ten-wave win/lose playthrough was not automated. Both endings share the same `GameScene.finish()` path; the overlays and stats were checked in code, not driven to completion in the browser.
 
