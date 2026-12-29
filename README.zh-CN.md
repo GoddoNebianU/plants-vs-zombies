@@ -33,10 +33,6 @@
 
 ![中文对战界面：向日葵、豌豆射手和坚果墙](screenshots/gameplay-zh.png)
 
-![菜单显示 1 次通关、三颗星、最佳波数 10，无尽模式已解锁](screenshots/progress.png)
-
-![无尽模式第 2 循环：循环横幅与 CYCLE 2 HUD](screenshots/endless.png)
-
 ## 操作
 
 | 输入 | 功能 |
